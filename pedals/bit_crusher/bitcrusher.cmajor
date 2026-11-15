@@ -1,3 +1,29 @@
+processor SampleRateReducer {
+    input stream float streamIn;
+    output stream float streamOut;
+
+    input event int frequencyIn;
+
+    int reductionFactor = 1;
+
+    event frequencyIn (int newValue) {  reductionFactor = newValue; }
+
+    void main(){
+        float sampleBuffer = 0.0f;
+        int counter = reductionFactor;
+        loop {
+
+            if(counter>=reductionFactor){
+                counter = 0;
+                sampleBuffer = streamIn;
+            }
+            streamOut <- sampleBuffer;
+            counter++;
+            advance();
+        }
+    }
+}
+
 processor Gain {
     input stream float streamIn;
     output stream float streamOut;
@@ -89,21 +115,25 @@ graph BitCrusher  [[ main ]]
     input event float gainParam [[ name:"Gain", min: 1.0f, max: 4.0f, init: 2.0f ]];
     input event int resolutionParam [[ name:"Resolution", min: 4, max: 8, step: 1, init: 6 ]];
     input event float lowPassParam [[ name:"Tone", min: 0.0f, max: 1.0f, init: 0.5f ]];
+    input event int frequencyParam [[ name:"Frequency Reduction", min: 1, max: 8, init: 1, step: 1]];
     input event bool ditherParam [[ name:"Dithering", init: false, boolean: true ]];
 
+    node srr = SampleRateReducer;
     node gain = Gain;
     node bdr = BitDepthReducer;
     node lpf = LowPassFilter;
 
     connection {
         //knobovi
+        frequencyParam -> srr.frequencyIn;
         gainParam -> gain.gainIn;
         resolutionParam -> bdr.resIn;
         lowPassParam -> lpf.toneIn;
         ditherParam -> bdr.ditherIn;
 
         //meduveze
-        audioIn -> gain.streamIn;
+        audioIn -> srr.streamIn;
+        srr.streamOut -> gain.streamIn;
         gain.streamOut-> bdr.streamIn;
         bdr.streamOut -> lpf.streamIn;
         lpf.streamOut -> audioOut;
