@@ -4,16 +4,16 @@ namespace ValueScale {
         return 15.0f + delay * 15.0f;
     }
 
-    float scaleRate (float rate){   //rate je 0.2Hz - 2.5Hz
-        return 0.2f + rate * 2.3f;
+    float scaleRate (float rate){   //rate je 0.2Hz - 1.5Hz
+        return 0.2f + rate * 1.3f;
     }
 
-    float scaleDepth(float depth){ //depth 2ms - 8ms
-        return 2.0f + depth * 6.0f;
+    float scaleDepth(float depth){ //depth 2ms - 4ms
+        return 2.0f + depth * 2.0f;
     }
 
-    float scaleFeedback(float feedback){    //0%-20%
-        return feedback * 0.2f;
+    float scaleFeedback(float feedback){    //0%-60%
+        return feedback * 0.6f;
     }
 }
 
@@ -113,19 +113,19 @@ processor SignalMixer{
     output stream float blendOut;
 
     input event float blendIn;
-    input event float levelIn;
 
-    float blend = 0.5;
-    float level = 0.5;
+    float dryGain = 0.70710678f;
+    float wetGain = 0.70710678f;
 
-    event blendIn (float newValue) { blend = newValue; }
-    event levelIn (float newValue) { level = newValue; }
+    event blendIn (float newValue) { 
+        dryGain = sqrt(1.0f - newValue);
+        wetGain = sqrt(newValue);
+        }
 
     void main() {
         float out = 0.0f;
         loop {
-            out = blend * inputWet + ( 1 - blend) * inputDry;
-            out *= level;
+            out = wetGain * inputWet + dryGain * inputDry;
             blendOut <- out;
             advance();
         }
@@ -143,7 +143,6 @@ graph ChorusEffect [[main]] {
     input event float rateParam [[ name: "Rate", min: 0, max: 1, init: 0.5]];
     input event float feedbackParam [[ name: "Feedback", min: 0, max: 1, init: 0.5]];
     input event float blendParam [[ name: "Blend", min: 0, max: 1, init: 0.5]];
-    input event float levelParam [[ name: "Level", min: 0, max: 1, init: 0.5]];
 
     //svaki node predstavlja instancu jednog procesora
     node lfo = LFO;
@@ -158,7 +157,6 @@ graph ChorusEffect [[main]] {
         depthParam -> lfo.depthIn;
         feedbackParam -> delayLine.feedbackIn;
         blendParam -> signalMixer.blendIn;
-        levelParam -> signalMixer.levelIn;
 
         //delay
         lfo.delayTimeOut -> delayLine.delayTimeIn;

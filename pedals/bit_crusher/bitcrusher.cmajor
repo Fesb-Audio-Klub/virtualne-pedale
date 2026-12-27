@@ -48,32 +48,22 @@ processor BitDepthReducer {
     output stream float streamOut;
 
     input event int resIn;
-    input event bool ditherIn;
-
-    std::random::RNG rng;
-
-    float generateDitherSample(int steps){  //funkcija generira "dither noise" koji stvara prirodniji zvuk pri niskom broju bitova
-        return std::random::getBipolar(rng) * (1.0f / float(steps));
-    }
 
     int depth = 6;
     int steps = 1 << 6;
-    bool dither = false;
 
     event resIn (int newValue) { 
         depth = newValue;
         steps = 1 << depth; 
     }
 
-    event ditherIn (bool newValue) { dither = newValue; }
-
     void main() {
         float sample = 0.0f;
         float inputSample = 0.0f;
 
         loop {
-            if(abs(streamIn) <= 0.005f) inputSample = 0.0f; //utisavanje tihin inputa (moguce da tihi input forsira prevelik skok radi greske kvantizacije)
-            else inputSample = streamIn + ((dither == true) ? 1.0f : 0.0f) * generateDitherSample(steps);   //primjenjuje dither
+            if(abs(streamIn) <= 0.0001f) inputSample = 0.0f; //utisavanje tihin inputa (moguce da tihi input forsira prevelik skok radi greske kvantizacije)
+            else inputSample = streamIn;
             sample = float(floor(inputSample * steps + 0.5)) / float (steps);   //rekonstrukcija uzorka koristeci odabran broj bitova
             streamOut <- sample;
             advance();
@@ -116,7 +106,6 @@ graph BitCrusher  [[ main ]]
     input event int resolutionParam [[ name:"Resolution", min: 4, max: 8, step: 1, init: 6 ]];
     input event float lowPassParam [[ name:"Tone", min: 0.0f, max: 1.0f, init: 0.5f ]];
     input event int frequencyParam [[ name:"Frequency Reduction", min: 1, max: 8, init: 1, step: 1]];
-    input event bool ditherParam [[ name:"Dithering", init: false, boolean: true ]];
 
     node srr = SampleRateReducer;
     node gain = Gain;
@@ -129,7 +118,6 @@ graph BitCrusher  [[ main ]]
         gainParam -> gain.gainIn;
         resolutionParam -> bdr.resIn;
         lowPassParam -> lpf.toneIn;
-        ditherParam -> bdr.ditherIn;
 
         //meduveze
         audioIn -> srr.streamIn;
